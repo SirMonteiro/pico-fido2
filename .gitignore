@@ -1,3 +1,12 @@
+# Secure Boot signing keys
 *.pem
-build_release/*
+*.key
+keys/*.pem
+keys/*.key
+keys/*.pub
+
+# Workspace-local SDK and build outputs
+sdk/
+build_release/
+build/
 release/*

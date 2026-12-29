@@ -1,0 +1,16 @@
+--- pico-keys-sdk/picokeys_sdk_import.cmake
++++ pico-keys-sdk/picokeys_sdk_import.cmake
+@@ -412,7 +412,12 @@ endif()
+ 
+ set(IS_CYW43 0)
+ if(PICO_PLATFORM)
+-    file(READ ${PICO_SDK_PATH}/src/boards/include/boards/${PICO_BOARD}.h content)
++    if(DEFINED PICO_BOARD_HEADER_FILE AND EXISTS "${PICO_BOARD_HEADER_FILE}")
++        set(PICOKEYS_BOARD_HEADER "${PICO_BOARD_HEADER_FILE}")
++    else()
++        set(PICOKEYS_BOARD_HEADER "${PICO_SDK_PATH}/src/boards/include/boards/${PICO_BOARD}.h")
++    endif()
++    file(READ "${PICOKEYS_BOARD_HEADER}" content)
+     string(REGEX MATCHALL "CYW43_WL_GPIO_LED_PIN" _ ${content})
+     if(CMAKE_MATCH_0)
+         message(STATUS "Found cyw43 LED:\t\t true")
