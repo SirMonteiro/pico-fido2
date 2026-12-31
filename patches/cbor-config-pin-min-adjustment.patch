@@ -1,11 +1,23 @@
---- pico-fido/src/fido/cbor_config.c	2026-05-13 00:38:32.462092528 -0300
-+++ cbor_config.c	2026-05-13 12:52:27.743456704 -0300
-@@ -214,7 +214,7 @@
-         goto err;
+diff --git pico-fido/src/fido/cbor_config.c pico-fido/src/fido/cbor_config.c
+index 38e5e36..2de9991 100644
+--- pico-fido/src/fido/cbor_config.c
++++ pico-fido/src/fido/cbor_config.c
+@@ -1,3 +1,9 @@
++/*
++ * Copyright (c) 2026 SirMonteiro.
++ * Modification (AGPL-3.0 section 5a notice):
++ * - Raise default currentMinPinLen from 4 to 8.
++ */
++
+ /*
+  * This file is part of the Pico FIDO distribution (https://github.com/polhenarejos/pico-fido).
+  * Copyright (c) 2022 Pol Henarejos.
+@@ -397,7 +403,7 @@ int cbor_config(const uint8_t *data, size_t len) {
+         }
      }
      else if (subcommand == 0x03) {
 -        uint8_t currentMinPinLen = 4;
 +        uint8_t currentMinPinLen = 8;
          file_t *ef_minpin = file_search_by_fid(EF_MINPINLEN, NULL, SPECIFY_EF);
-         if (file_has_data(ef_minpin)) {
-             currentMinPinLen = *file_get_data(ef_minpin);
+         if (ef_minpin && ef_minpin->data && file_read_at(ef_minpin, 0, BYTE_ARRAY(&currentMinPinLen, sizeof(currentMinPinLen))) != PICOKEYS_OK) {
+             CBOR_ERROR(CTAP2_ERR_PROCESSING);

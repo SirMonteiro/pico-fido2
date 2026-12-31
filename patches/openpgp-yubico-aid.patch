@@ -1,6 +1,18 @@
---- pico-openpgp/src/openpgp/openpgp.c	2026-05-12 21:46:51.184745689 -0300
-+++ pico-openpgp/src/openpgp/openpgp.c.patch	2026-05-12 21:51:04.013878813 -0300
-@@ -52,7 +52,7 @@
+diff --git pico-openpgp/src/openpgp/openpgp.c pico-openpgp/src/openpgp/openpgp.c
+index 6eeaeab..2092acb 100644
+--- pico-openpgp/src/openpgp/openpgp.c
++++ pico-openpgp/src/openpgp/openpgp.c
+@@ -1,3 +1,9 @@
++/*
++ * Copyright (c) 2026 SirMonteiro.
++ * Modification (AGPL-3.0 section 5a notice):
++ * - Set OpenPGP AID manufacturer bytes to Yubico (0x00, 0x06).
++ */
++
+ /*
+  * This file is part of the Pico OpenPGP distribution (https://github.com/polhenarejos/pico-openpgp).
+  * Copyright (c) 2022 Pol Henarejos.
+@@ -288,7 +294,7 @@ uint8_t openpgp_aid[] = {
  uint8_t openpgp_aid_full[] = {
      16, 00,
      0xD2, 0x76, 0x00, 0x01, 0x24, 0x01,

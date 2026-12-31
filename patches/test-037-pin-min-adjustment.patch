@@ -1,6 +1,19 @@
---- pico-fido/tests/pico-fido/test_037_minpinlength.py	2026-05-13 13:24:59.897269850 -0300
-+++ test_037_minpinlength.py	2026-05-13 13:24:43.847311472 -0300
-@@ -61,6 +61,7 @@
+diff --git pico-fido/tests/pico-fido/test_037_minpinlength.py pico-fido/tests/pico-fido/test_037_minpinlength.py
+index 911428b..0ac62e6 100644
+--- pico-fido/tests/pico-fido/test_037_minpinlength.py
++++ pico-fido/tests/pico-fido/test_037_minpinlength.py
+@@ -1,4 +1,10 @@
+ """
++/*
++ * Copyright (c) 2026 SirMonteiro.
++ * Modification (AGPL-3.0 section 5a notice):
++ * - Assert default advertised minPINLength (0x0D) is 8.
++ */
++
+ /*
+  * This file is part of the Pico Fido distribution (https://github.com/polhenarejos/pico-fido).
+  * Copyright (c) 2022 Pol Henarejos.
+@@ -63,6 +69,7 @@ def test_supports_minpin(info):
      assert info.options
      assert 'setMinPINLength' in info.options
      assert info.options['setMinPINLength'] is True

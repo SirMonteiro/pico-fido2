@@ -1,0 +1,23 @@
+diff --git pico-openpgp/src/openpgp/key_container.c pico-openpgp/src/openpgp/key_container.c
+index fb8f179..6d84a48 100644
+--- pico-openpgp/src/openpgp/key_container.c
++++ pico-openpgp/src/openpgp/key_container.c
+@@ -1,3 +1,10 @@
++/*
++ * Copyright (c) 2026 SirMonteiro.
++ * Modification (AGPL-3.0 section 5a notice):
++ * - Backport pico-openpgp commit 4a1bdb6 removing commit_timeout_ms from
++ *   file_object_container_layout_t for compatibility with pico-keys-sdk 9d7d77b.
++ */
++
+ /*
+  * This file is part of the Pico OpenPGP distribution (https://github.com/polhenarejos/pico-openpgp).
+  * Copyright (c) 2022 Pol Henarejos.
+@@ -211,7 +218,6 @@ static int openpgp_key_layout_deactivate(void *ctx, uint32_t container_id) {
+ static const file_object_container_layout_t openpgp_key_container_layout = {
+     .namespace_id = OPENPGP_OBJECT_NAMESPACE,
+     .container_kind = OPENPGP_KEY_CONTAINER_KIND,
+-    .commit_timeout_ms = OPENPGP_KEY_CONTAINER_COMMIT_TIMEOUT_MS,
+     .manifest_fid = openpgp_key_layout_manifest_fid,
+     .record_fid = openpgp_key_layout_record_fid,
+     .record_allocate = openpgp_key_layout_record_allocate,

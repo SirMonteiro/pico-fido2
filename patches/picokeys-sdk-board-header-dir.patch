@@ -1,6 +1,18 @@
+diff --git pico-keys-sdk/picokeys_sdk_import.cmake pico-keys-sdk/picokeys_sdk_import.cmake
+index 928d3f5..364bd12 100644
 --- pico-keys-sdk/picokeys_sdk_import.cmake
 +++ pico-keys-sdk/picokeys_sdk_import.cmake
-@@ -412,7 +412,12 @@ endif()
+@@ -1,4 +1,9 @@
+ #
++# Copyright (c) 2026 SirMonteiro.
++# Modification (AGPL-3.0 section 5a notice):
++# - Prefer PICO_BOARD_HEADER_FILE when resolving custom board headers.
++#
++#
+ # This file is part of the Pico Keys SDK distribution (https://github.com/polhenarejos/pico-keys-sdk).
+ # Copyright (c) 2022 Pol Henarejos.
+ #
+@@ -569,7 +574,12 @@ endif()
  
  set(IS_CYW43 0)
  if(PICO_PLATFORM)

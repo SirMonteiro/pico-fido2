@@ -1,6 +1,19 @@
---- pico-keys-sdk/src/usb/usb_descriptors.c	2026-05-14 15:14:00.223478795 -0300
-+++ pico-keys-sdk/src/usb/usb_descriptors.c.after	2026-05-14 15:13:37.372122740 -0300
-@@ -60,7 +60,7 @@
+diff --git pico-keys-sdk/src/usb/usb_descriptors.c pico-keys-sdk/src/usb/usb_descriptors.c
+index b6b8c61..a1e647c 100644
+--- pico-keys-sdk/src/usb/usb_descriptors.c
++++ pico-keys-sdk/src/usb/usb_descriptors.c
+@@ -1,3 +1,10 @@
++/*
++ * Copyright (c) 2026 SirMonteiro.
++ * Modification (AGPL-3.0 section 5a notice):
++ * - Update USB descriptors for YubiKey 5 compatibility and custom WebUSB URL.
++ * - Updated for pico-keys-sdk v9.0 string descriptor layout.
++ */
++
+ /*
+  * This file is part of the Pico Keys SDK distribution (https://github.com/polhenarejos/pico-keys-sdk).
+  * Copyright (c) 2022 Pol Henarejos.
+@@ -60,7 +67,7 @@ tusb_desc_device_t desc_device = {
  
      .iManufacturer      = 1,
      .iProduct           = 2,
@@ -9,7 +22,7 @@
  
      .bNumConfigurations = 1
  };
-@@ -231,7 +231,7 @@
+@@ -231,7 +238,7 @@ enum
    VENDOR_REQUEST_WEBUSB = 1,
    VENDOR_REQUEST_MICROSOFT = 2
  };
@@ -18,7 +31,7 @@
  static bool web_serial_connected = false;
  
  const tusb_desc_webusb_url_t desc_url =
-@@ -328,7 +328,7 @@
+@@ -328,7 +335,7 @@ uint8_t const desc_bos[] = {
      // total length, number of device caps
      TUD_BOS_DESCRIPTOR(BOS_TOTAL_LEN, 2),
      // Vendor Code, iLandingPage
@@ -27,18 +40,17 @@
      // Microsoft OS 2.0 descriptor
      TUD_BOS_MS_OS_20_DESCRIPTOR(MS_OS_20_DESC_LEN, VENDOR_REQUEST_MICROSOFT)
  };
-@@ -347,15 +347,15 @@
+@@ -347,14 +354,14 @@ uint8_t const *tud_descriptor_bos_cb(void) {
  char *string_desc_itf[5] = {0};
  char const *string_desc_arr [] = {
      (const char[]) { 0x09, 0x04 }, // 0: is supported language is English (0x0409)
 -    "Pol Henarejos",                     // 1: Manufacturer
 -    "Pico Key",                       // 2: Product
 -    "11223344",                      // 3: Serials, should use chip ID
-+    "Yubico",                     // 1: Manufacturer
++    "Yubico",                        // 1: Manufacturer
 +    "YubiKey",                       // 2: Product
-+    "",                      // 3: Serials, should use chip ID
-     "Config",               // 4: Vendor Interface
-     "MAC"                   // 5: MAC address string, handled separately
++    "",                              // 3: Serials, should use chip ID
+     "MAC"                   // 4: MAC address string, handled separately
      , "HID Interface"
      , "HID Keyboard Interface"
  #ifdef USB_ITF_HID
