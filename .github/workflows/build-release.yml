@@ -1,0 +1,122 @@
+name: Build and Release RP2350
+
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag name to publish UF2 files to a GitHub Release (leave empty for artifact-only build)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build RP2350 UF2 (pico2 and tenstar_usb)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            gcc-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib \
+            libusb-1.0-0-dev \
+            pkg-config \
+            openssl \
+            patch \
+            python3
+
+      - name: Configure Secure Boot signing key
+        id: signing_key
+        env:
+          SECURE_BOOT_PRIVATE_KEY_B64: ${{ secrets.SECURE_BOOT_PRIVATE_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p keys
+          chmod 700 keys
+          if [[ -n "${SECURE_BOOT_PRIVATE_KEY_B64}" ]]; then
+            printf '%s' "${SECURE_BOOT_PRIVATE_KEY_B64}" | base64 -d > keys/ec_private_key.pem
+            chmod 600 keys/ec_private_key.pem
+            openssl pkey -in keys/ec_private_key.pem -pubout -out keys/ec_public_key.pem 2>/dev/null
+            chmod 644 keys/ec_public_key.pem
+            ./keygen.sh
+            echo "using_release_key=true" >> "${GITHUB_OUTPUT}"
+          else
+            if [[ "${GITHUB_REF_TYPE}" == "tag" || -n "${{ inputs.release_tag }}" ]]; then
+              echo "ERROR: SECURE_BOOT_PRIVATE_KEY_B64 secret is required for tagged or release builds." >&2
+              exit 1
+            fi
+            echo "SECURE_BOOT_PRIVATE_KEY_B64 is not set; generating an ephemeral CI keypair for build verification."
+            ./keygen.sh
+            echo "using_release_key=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Cache workspace pico-sdk and picotool
+        uses: actions/cache@v4
+        with:
+          path: |
+            sdk/pico-sdk
+            sdk/picotool-install
+          key: ${{ runner.os }}-rp2350-sdk-2.3.1-picotool-2.3.1
+
+      - name: Bootstrap SDK and apply patches
+        run: |
+          SKIP_KEYGEN=1 ./run_all.sh
+
+      - name: Build and verify RP2350 UF2 images
+        run: |
+          ./build_pico_fido2.sh pico2 tenstar_usb
+
+      - name: Remove private key from runner
+        if: always()
+        run: |
+          rm -f keys/ec_private_key.pem keys/ec_public_key.pem
+
+      - name: Upload UF2 build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pico-fido2-rp2350-uf2
+          path: |
+            release/pico_fido2_pico2-*.uf2
+            release/pico_fido2_tenstar_usb-*.uf2
+          if-no-files-found: error
+
+      - name: Publish UF2 files to GitHub Release
+        if: >-
+          steps.signing_key.outputs.using_release_key == 'true' &&
+          (github.ref_type == 'tag' || inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          uf2_files=(release/pico_fido2_pico2-*.uf2 release/pico_fido2_tenstar_usb-*.uf2)
+          if [[ "${#uf2_files[@]}" -eq 0 ]]; then
+            echo "ERROR: No UF2 files found in release/." >&2
+            exit 1
+          fi
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" "${uf2_files[@]}" --clobber
+          else
+            gh release create "${TAG_NAME}" "${uf2_files[@]}" \
+              --title "Pico FIDO2 ${TAG_NAME}" \
+              --generate-notes
+          fi

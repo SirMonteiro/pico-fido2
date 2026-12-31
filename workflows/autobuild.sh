@@ -1,56 +1,26 @@
-#!/bin/bash
+#!/usr/bin/env bash
+#
+# CI helper wrapper for pico-fido2 (workspace-relative RP2350 and emulation builds).
+# Copyright (c) 2026 SirMonteiro.
+# Licensed under GNU AGPL-3.0 (see LICENSE).
 
-git submodule update --init --recursive
-sudo apt update
+set -euo pipefail
 
-if [[ $1 == "pico" ]]; then
-sudo apt install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
-git clone https://github.com/raspberrypi/pico-sdk
-cd pico-sdk
-git checkout tags/2.1.1
-git submodule update --init
-cd ..
-git clone https://github.com/raspberrypi/picotool
-cd picotool
-git submodule update --init
-mkdir build
-cd build
-cmake -DPICO_SDK_PATH=../../pico-sdk ..
-make -j`nproc`
-sudo make install
-cd ../..
-mkdir build_pico
-cd build_pico
-cmake -DPICO_SDK_PATH=../pico-sdk ..
-make
-cd ..
-elif [[ $1 == "esp32" ]]; then
-sudo apt install -y git wget flex bison gperf python3 python3-pip python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0
-git clone --recursive https://github.com/espressif/esp-idf.git
-cd esp-idf
-git checkout tags/v5.5
-./install.sh esp32s3
-. ./export.sh
-cd ..
-idf.py set-target esp32s3
-idf.py all
-mkdir -p release
-cd build
-esptool.py --chip ESP32-S3 merge_bin -o ../release/pico_fido_esp32-s3.bin @flash_args
-cd ..
-cd esp-idf
-./install.sh esp32s2
-. ./export.sh
-cd ..
-idf.py set-target esp32s2
-idf.py all
-mkdir -p release
-cd build
-esptool.py --chip ESP32-S2 merge_bin -o ../release/pico_fido_esp32-s2.bin @flash_args
-cd ..
-else
-mkdir build
-cd build
-cmake -DENABLE_EMULATION=1 ..
-make
-fi
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODE="${1:-pico}"
+
+case "${MODE}" in
+    pico)
+        "${ROOT_DIR}/run_all.sh"
+        "${ROOT_DIR}/build_pico_fido2.sh" pico2 tenstar_usb
+        ;;
+    local)
+        SKIP_KEYGEN=1 "${ROOT_DIR}/run_all.sh"
+        cmake -S "${ROOT_DIR}" -B "${ROOT_DIR}/build" -DENABLE_EMULATION=1
+        cmake --build "${ROOT_DIR}/build" -j"$(nproc)"
+        ;;
+    *)
+        echo "Usage: $0 [pico|local]" >&2
+        exit 1
+        ;;
+esac

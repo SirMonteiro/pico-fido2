@@ -1,174 +1,123 @@
-# Pico FIDO2
+> [!IMPORTANT]
+> **Version 8.4 is the final release of this repository.**
+>
+> My hardware security keys are now based on [RS-Key](https://github.com/RS-Key/RS-Key), a Rust firmware for RP2350 boards. This repository stays public under GNU AGPL-3.0 for anyone still building or maintaining RP2350 boards running Pico FIDO2 7.6 or 8.4.
 
-This project transforms your Raspberry Pi Pico or ESP32 microcontroller into an integrated FIDO Passkey **and** OpenPGP smartcard, functioning like a standard USB Passkey for authentication and as a smartcard for cryptographic operations.
+# Pico FIDO2 for RP2350
 
----
+This fork compiles a single RP2350 firmware image combining [Pico FIDO](https://github.com/polhenarejos/pico-fido) (`v8.4`), [Pico OpenPGP](https://github.com/polhenarejos/pico-openpgp) (`v5.0`), and [Pico Keys SDK](https://github.com/polhenarejos/pico-keys-sdk) (`9d7d77b`). It turns an RP2350 board such as the Tenstar RP2350 USB or Raspberry Pi Pico 2 into a YubiKey 5 compatible USB security key with FIDO2, FIDO U2F, OpenPGP v3.4, PIV, OATH, and Yubico OTP support.
 
-## Features
+The fork starts from upstream `pico-fido2` commit `d70c20c6` before upstream rewrote its commit history and moved its configurator behind a commercial model. All patches, board definitions, and build scripts live in this repository so you can compile and sign your own RP2350 Secure Boot images locally or in GitHub Actions.
 
-Pico FIDO2 includes the following features:
+## Changes from original Pico FIDO and Pico FIDO2
 
-### FIDO2 / U2F / WebAuthn
+- **Unified v8.4 and OpenPGP v5.0 firmware.** Combines `pico-fido` v8.4 (with Post-Quantum Cryptography ML-DSA 44/65/87, ML-KEM, EdDSA, and Pico Vault) and `pico-openpgp` v5.0 (OpenPGP v3.4, PIV, `libcvc`, and Gnuk admin-less mode) into one RP2350 binary.
+- **Firmware-enforced PIN complexity.** Adapted from [Token2's pico-fido fork](https://github.com/token2/pico-fido) so weak PINs are rejected on the microcontroller regardless of client software. Numeric PINs require at least 6 digits. Alphanumeric PINs require at least 8 characters across at least 2 character categories (digits, uppercase, lowercase, or symbols). Sequential, repeated, palindromic, and triple-repeated patterns are rejected. This repo modifies Token2's to a harden model to solve the same [Security Advisory](https://www.token2.com/img/T2-SA-RP2350-Dec2025.pdf). Example on how this helps final users can be viewed in [Token2's pin complexity in action chart](https://www.token2.com/pages/token2-fido2-pin-see-the-pin-complexity-in-action).
+- **Higher default minimum PIN length.** Raises the default `minPINLength` advertised by `authenticatorGetInfo` and enforced by `authenticatorConfig` from `4` to `8`.
+- **YubiKey 5 USB and protocol identity.** Builds with `-DVIDPID=Yubikey5` (`0x1050:0x0407`), sets the FIDO2 AAGUID to `ee882879-721c-4913-9775-3dfcce97072a` (YubiKey 5 USB-A, No NFC), sets the OpenPGP AID manufacturer bytes to `0x00 0x06` (Yubico), and patches USB string descriptors to `Yubico` / `YubiKey` / `OTP+FIDO+CCID Interface` with WebUSB landing disabled (URL set to `pico.gabrielsouza.top`). This allows management with `ykman` and Yubico Authenticator alongside `fido2-manage` and `picoforge`.
+- **Workspace-relative SDK and board support.** Bootstraps Raspberry Pi Pico SDK `2.3.1` and `picotool` `2.3.1` inside `sdk/` without modifying system paths. Adds `boards/tenstar_usb.h` (Tenstar RP2350 USB, WS2812 RGB LED on GPIO 22, 16 MiB flash) using `PICO_BOARD_HEADER_DIRS`.
+- **Safe Secure Boot keypair handling.** Stores the secp256k1 Secure Boot keypair in `keys/` (`0700` directory, `0600` private key, gitignored). `keygen.sh` verifies existing pairs by SHA-256 fingerprint and refuses to overwrite existing, partial, or legacy root key files.
 
-- CTAP 2.1 / CTAP 1
-- WebAuthn
-- U2F
-- HMAC-Secret extension
-- CredProtect extension
-- User presence enforcement through physical button
-- User verification with PIN
-- Discoverable credentials (resident keys)
-- Credential management
-- ECDSA and EDDSA authentication
-- Support for SECP256R1, SECP384R1, SECP521R1, SECP256K1 and Ed25519 curves
-- App registration and login
-- Device selection
-- Support for vendor configuration
-- Backup with 24 words
-- Secure lock to protect the device from flash dumps
-- Permissions support (MC, GA, CM, ACFG, LBW)
-- Authenticator configuration
-- minPinLength extension
-- Self attestation
-- Enterprise attestation
-- credBlobs extension
-- largeBlobKey extension
-- Large blobs support (2048 bytes max)
-- OATH (based on YKOATH protocol specification)
-- TOTP / HOTP
-- Yubikey One Time Password
-- Challenge-response generation
-- Emulated keyboard interface
-- Button press generates an OTP that is directly typed
-- Yubico YKMAN compatible
-- Nitrokey nitropy and nitroapp compatible
-- Secure Boot and Secure Lock in RP2350 and ESP32-S3 MCUs
-- One Time Programming to store the master key that encrypts all resident keys and seeds.
-- Rescue interface to allow recovery of the device if it becomes unresponsive or undetectable.
-- LED customization with Pico Commissioner.
+See [patches/](patches/) for the exact diffs applied on top of the three upstream submodules.
 
-### OpenPGP Smartcard
+## Prerequisites
 
-- OpenPGP card specification v3.4
-- 3 key slots (Signature, Encryption, Authentication)
-- RSA (2048, 3072, 4096), Ed25519, Curve25519, ECDSA (NIST P-256, P-384, P-521)
-- Key generation on device
-- Key import/export
-- PIN and Admin PIN protection
-- Reset and Unblock functions
-- Works with GnuPG, SSH, S/MIME, and compatible tools
-- CCID over USB
-- Compatible with major OS (Linux, Windows, macOS)
-- Touch button for user presence confirmation (optional)
-- Open source
+Install the ARM Cortex-M toolchain, CMake, OpenSSL, and libusb development headers.
 
----
+On Arch Linux:
 
-## Security Considerations
-
-Microcontrollers RP2350 and ESP32-S3 are designed to support secure environments when Secure Boot is enabled, and optionally, Secure Lock. These features allow a master key encryption key (MKEK) to be stored in a one-time programmable (OTP) memory region, which is inaccessible from outside secure code. This master key is then used to encrypt all private and secret keys on the device, protecting sensitive data from potential flash memory dumps.
-
-**However**, the RP2040 microcontroller lacks this level of security hardware, meaning that it cannot provide the same protection. Data stored on its flash memory, including private or master keys, can be easily accessed or dumped, as encryption of the master key itself is not feasible. Consequently, if an RP2040 device is stolen, any stored private or secret keys may be exposed.
-
----
-
-## Download
-
-**If you own an ESP32-S3 board, go to ESP32 Flasher for flashing your Pico FIDO2.**
-
-If you own a Raspberry Pico (RP2040 or RP2350), go to the Download page, select your vendor and model and download the proper firmware; or go to the Release page and download the UF2 file for your board.
-
-Note that UF2 files are shipped with a dummy VID/PID to avoid license issues (FEFF:FCFD). If you plan to use it with other proprietary tools, you should modify Info.plist of CCID driver to add these VID/PID or use the Pico Commissioner.
-
-You can use whatever VID/PID (i.e., 234b:0000 from FISJ), but remember that you are not authorized to distribute the binary with a VID/PID that you do not own.
-
-Note that the pure-browser option Pico Commissioner is the most recommended.
-
----
-
-## Build for Raspberry Pico
-
-Before building, ensure you have installed the toolchain for the Pico and that the Pico SDK is properly located on your drive.
-
+```sh
+sudo pacman -Sy --needed base-devel cmake git openssl patch python3 arm-none-eabi-gcc arm-none-eabi-newlib libusb pkgconf
 ```
-git clone https://github.com/youruser/pico-fido2
-git submodule update --init --recursive
+
+On Ubuntu or Debian:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential cmake git openssl patch python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib libusb-1.0-0-dev pkg-config
+```
+
+## Build locally
+
+1. Clone this repository and run the workspace setup script:
+
+```sh
+git clone https://github.com/SirMonteiro/pico-fido2.git
 cd pico-fido2
-mkdir build
-cd build
-PICO_SDK_PATH=/path/to/pico-sdk cmake .. -DPICO_BOARD=board_type -DUSB_VID=0x1234 -DUSB_PID=0x5678
-make
+./run_all.sh
 ```
 
-Note that `PICO_BOARD`, `USB_VID` and `USB_PID` are optional. If not provided, `pico` board and VID/PID `FEFF:FCFD` will be used.
+`run_all.sh` initializes the git submodules, clones Pico SDK `2.3.1` into `sdk/pico-sdk`, builds matching `picotool` `2.3.1` into `sdk/picotool-install`, creates or verifies the Secure Boot keypair in `keys/`, and applies every patch in `patches/` idempotently.
 
-Additionally, you can pass the `VIDPID=value` parameter to build the firmware with a known VID/PID. The supported values are:
+2. Compile and verify the firmware images for both `pico2` and `tenstar_usb`:
 
-- `NitroHSM`
-- `NitroFIDO2`
-- `NitroStart`
-- `NitroPro`
-- `Nitro3`
-- `Yubikey5`
-- `YubikeyNeo`
-- `YubiHSM`
-- `Gnuk`
-- `GnuPG`
+```sh
+./build_pico_fido2.sh
+```
 
-After running `make`, the binary file `pico_fido2.uf2` will be generated. To load this onto your Pico board:
+To build a single board, pass the board name as an argument:
 
-1. Put the Pico board into loading mode by holding the `BOOTSEL` button while plugging it in.
-2. Copy the `pico_fido2.uf2` file to the new USB mass storage device that appears.
-3. Once the file is copied, the Pico mass storage device will automatically disconnect, and the Pico board will reset with the new firmware.
-4. A blinking LED will indicate that the device is ready to work.
+```sh
+./build_pico_fido2.sh tenstar_usb
+```
 
-## Driver
+Compiled files land in `release/`:
 
-Pico FIDO2 uses the `HID` driver for FIDO and `CCID` for OpenPGP, both present in all major operating systems. It should be detected by all OS and browser/applications just like normal USB FIDO keys and smartcards.
+- `release/pico_fido2_tenstar_usb-8.4.uf2`
+- `release/pico_fido2_pico2-8.4.uf2`
+- Matching `.otp.json` files for RP2350 Secure Boot OTP provisioning
 
-## License and Commercial Use
+`build_pico_fido2.sh` verifies every `.uf2` with workspace `picotool info -a` to confirm the board target, hash, and signature, then prints SHA-256 checksums.
 
-This project is available under two editions:
+## Flash and harden an RP2350
 
-**Community Edition (FOSS)**
-- Released under the GNU Affero General Public License v3 (AGPLv3).
-- You are free to study, modify, and run the code, including for internal evaluation.
-- If you distribute modified binaries/firmware, OR if you run a modified version of this project as a network-accessible service, you must provide the corresponding source code to the users of that binary or service, as required by AGPLv3.
-- No warranty. No SLA. No guaranteed support.
+1. Hold the **BOOTSEL** button while plugging the board into USB.
+2. Copy the `.uf2` matching your board onto the mounted `RP2350` mass-storage drive. The board unmounts and reboots into the firmware.
+3. Back up `keys/ec_private_key.pem` and `keys/ec_public_key.pem` offline before enabling Secure Boot. Once OTP Secure Boot is locked, the RP2350 rejects any firmware signed with another key.
+4. Optional permanent RP2350 hardening (run only after verifying your key backup and testing the flashed firmware):
 
-**Enterprise / Commercial Edition**
-- Proprietary license for organizations that want to:
-  - run this in production with multiple users/devices,
-  - integrate it into their own product/appliance,
-  - enforce corporate policies (PIN policy, admin/user roles, revocation),
-  - deploy it as an internal virtualized / cloud-style service,
-  - and *not* be required to publish derivative source code.
-- Base package includes:
-  - commercial license (no AGPLv3 disclosure obligation for your modifications / integration)
-  - onboarding call
-  - access to officially signed builds
-- Optional / on-demand enterprise components that can be added case-by-case:
-  - ability to operate in multi-user / multi-device environments
-  - device inventory, traceability and secure revocation/offboarding
-  - custom attestation, per-organization device identity / anti-cloning
-  - virtualization / internal "HSM or auth backend" service for multiple teams or tenants
-  - post-quantum (PQC) key material handling and secure PQC credential storage
-  - hierarchical deterministic key derivation (HD wallet–style key trees for per-user / per-tenant keys, firmware signing trees, etc.)
-  - cryptographically signed audit trail / tamper-evident logging
-  - dual-control / two-person approval for high-risk operations
-  - secure key escrow / disaster recovery strategy
-  - release-signing / supply-chain hardening toolchain
-  - policy-locked hardened mode ("FIPS-style profile")
-  - priority security-response SLA
-  - white-label demo / pre-sales bundle
+```sh
+# Lock Secure Boot to your signing key (permanent)
+./sdk/picotool-install/picotool/picotool otp load release/pico_fido2_tenstar_usb-8.4.otp.json
 
-Typical licensing models:
-- Internal use (single legal entity, including internal private cloud / virtualized deployments).
-- OEM / Redistribution / Service (ship in your product OR offer it as a service to third parties).
+# Disable debug ports, invalidate unused boot key slots, and enable glitch detector (permanent)
+./sdk/picotool-install/picotool/picotool otp set OTP_DATA_CRIT1.DEBUG_DISABLE 1
+./sdk/picotool-install/picotool/picotool otp set OTP_DATA_BOOT_FLAGS1.KEY_INVALID 0xe
+./sdk/picotool-install/picotool/picotool otp set OTP_DATA_CRIT1.GLITCH_DETECTOR_ENABLE 1
+./sdk/picotool-install/picotool/picotool otp set OTP_DATA_CRIT1.GLITCH_DETECTOR_SENS 3
+```
 
-These options are scoped and priced individually depending on which components you actually need.
+## GitHub Actions setup for signed builds
 
-For commercial licensing and enterprise features, email pol@henarejos.me
-Subject: `ENTERPRISE LICENSE <your company name>`
+The workflow in [.github/workflows/build-release.yml](.github/workflows/build-release.yml) builds both `pico2` and `tenstar_usb`, verifies each UF2 with `picotool`, removes the private key in an `always()` cleanup step, and publishes only `.uf2` files to GitHub Releases.
 
-See `ENTERPRISE.md` for details.
+To sign builds with your own Secure Boot private key in GitHub Actions:
+
+1. Encode your local private key as single-line Base64 without line wraps:
+
+```sh
+# Linux
+base64 -w 0 keys/ec_private_key.pem
+
+# macOS
+base64 -i keys/ec_private_key.pem | tr -d '\n'
+```
+
+2. Open your fork on GitHub and go to **Settings > Secrets and variables > Actions**.
+3. Select **New repository secret**.
+4. Set **Name** to `SECURE_BOOT_PRIVATE_KEY_B64`.
+5. Paste the single-line Base64 output into **Secret** and select **Add secret**.
+6. Trigger a signed release in either way:
+   - Push a version tag such as `git tag v8.4 && git push origin v8.4`.
+   - Open **Actions > Build and Release RP2350 > Run workflow**, and optionally enter a `release_tag` (for example `v8.4`) to upload the `.uf2` files to that release.
+
+Pull requests and manual runs without `SECURE_BOOT_PRIVATE_KEY_B64` use an ephemeral throwaway keypair for compile verification only and refuse to publish a release.
+
+## License and credits
+
+This repository is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE) for full terms.
+
+- Upstream firmware and SDK by Pol Henarejos: [pico-fido](https://github.com/polhenarejos/pico-fido), [pico-openpgp](https://github.com/polhenarejos/pico-openpgp), and [pico-keys-sdk](https://github.com/polhenarejos/pico-keys-sdk) (AGPL-3.0).
+- PIN complexity enforcement derived from [Token2's pico-fido fork](https://github.com/token2/pico-fido) (Copyright 2025 Token2 Sàrl).
+- Board header [boards/tenstar_usb.h](boards/tenstar_usb.h) adapted from Raspberry Pi Pico SDK `pico2.h` (BSD-3-Clause).
+- Note on USB VID/PID: this repository contains source patches so you can compile personal YubiKey 5 compatible firmware. Do not redistribute binaries commercially with a USB VID/PID you do not own.
