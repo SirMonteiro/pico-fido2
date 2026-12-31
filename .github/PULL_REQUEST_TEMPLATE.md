@@ -1,50 +1,13 @@
 ## Summary
 
-Describe in plain language what this PR does and why.
+Describe what this pull request changes and why.
 
-- What problem does it solve?
-- Is it a bug fix, a new feature, a cleanup/refactor…?
+## Hardware and verification
 
+- Target board(s): `tenstar_usb` / `pico2`
+- Build command verified: `./run_all.sh && ./build_pico_fido2.sh`
+- `picotool info -a` output or test results (strip any private keys or secrets):
 
-## Details / Impact
+## License confirmation
 
-Please include any relevant details:
-
-- Hardware / board(s) tested:
-- Firmware / commit/base version:
-- Security impact (if any):
-  - e.g. changes PIN handling, touches key storage, affects attestation, etc.
-- Behavior changes:
-  - e.g. new command, new API surface, different defaults, etc.
-
-
-## Testing
-
-How did you test this change?
-
-- Steps to reproduce / validate:
-- Expected vs actual results:
-- Any logs / traces (please remove secrets):
-
-
-## Licensing confirmation (required)
-
-By checking the box below, you confirm ALL of the following:
-
-- You are the author of this contribution, or you have the right to contribute it.
-- You have read `CONTRIBUTING.md`.
-- You agree that this contribution may be merged, used, modified, and redistributed:
-  - under the AGPLv3 Community Edition, **and**
-  - under any proprietary / commercial / Enterprise editions of this project,
-    now or in the future.
-- You understand that submitting this PR does not create any support obligation,
-  SLA, or guarantee of merge.
-
-**I confirm the above licensing terms:**
-
-- [ ] Yes, I agree
-
-
-## Anything else?
-
-Optional: mention known limitations, follow-ups, or if this is related to an existing Issue.
+- [ ] I confirm that I have the right to submit this contribution and agree to license it under the GNU Affero General Public License v3.0 (AGPL-3.0), as described in `CONTRIBUTING.md`.

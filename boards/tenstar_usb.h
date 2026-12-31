@@ -1,5 +1,8 @@
 /*
  * Copyright (c) 2020 Raspberry Pi (Trading) Ltd.
+ * Copyright (c) 2026 SirMonteiro.
+ * Modification: Adapted from pico2.h for Tenstar RP2350 USB
+ * (WS2812 RGB LED on GPIO 22, 16 MiB flash).
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
